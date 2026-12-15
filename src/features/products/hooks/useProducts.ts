@@ -1,17 +1,20 @@
 import { useState, useMemo } from 'react'
-import { differenceInDays, parseISO } from 'date-fns'
 import { useProductStore } from '../store'
 import { useWarrantyStore } from '../../warranty/store'
+import {
+  getWarrantyStatus,
+  getWarrantySummary,
+  type WarrantyStatusVariant,
+} from '../../warranty/utils/warrantyStatus.js'
 import type { productT } from '../types'
 import type { warrantyT } from '../../warranty/types'
 
-const WARRANTY_GROUP = {
-  EXPIRED: 0,
-  EXPIRING_SOON: 1,
-  VALID: 2,
-} as const
-
-const EXPIRING_SOON_DAYS = 30 as const
+const WARRANTY_GROUP_ORDER: Record<WarrantyStatusVariant, number> = {
+  expired: 0,
+  'expiring-soon': 1,
+  valid: 2,
+  unknown: 3,
+}
 
 const SORT_ORDER = {
   BEFORE: -1,
@@ -28,57 +31,63 @@ export function useProductFilters() {
   const products = useProductStore((storeState) => storeState.products)
   const warranties = useWarrantyStore((storeState) => storeState.warranties)
 
+  const allProductsWithWarranty = useMemo<ProductRow[]>(() => {
+    return products.map((product) => ({
+      ...product,
+      warranty: warranties.find((warranty) => warranty.id === product.id),
+    }))
+  }, [products, warranties])
+
+  const warrantySummary = useMemo(
+    () => getWarrantySummary(allProductsWithWarranty),
+    [allProductsWithWarranty]
+  )
+
   const filteredProductsWithWarranty = useMemo(() => {
-    let matchingProducts = products
+    let matchingRows = allProductsWithWarranty
 
     if (searchQuery.trim()) {
       const searchQueryLowercased = searchQuery.trim().toLowerCase()
-      matchingProducts = matchingProducts.filter(
-        (product) => product.name.toLowerCase().includes(searchQueryLowercased)
+      matchingRows = matchingRows.filter((product) =>
+        product.name.toLowerCase().includes(searchQueryLowercased)
       )
     }
 
     if (categoryFilter) {
-      matchingProducts = matchingProducts.filter(
+      matchingRows = matchingRows.filter(
         (product) => product.category === categoryFilter
       )
     }
 
-    const productRowsWithWarranty: ProductRow[] = matchingProducts.map((product) => ({
-      ...product,
-      warranty: warranties.find((warranty) => warranty.id === product.id),
-    }))
+    return [...matchingRows].sort((firstProduct, secondProduct) => {
+      const firstStatus = getWarrantyStatus(firstProduct)
+      const secondStatus = getWarrantyStatus(secondProduct)
 
-    return productRowsWithWarranty.sort((firstProduct, secondProduct) => {
-      const firstExpiryDate = firstProduct.warranty?.expiryDate
-      const secondExpiryDate = secondProduct.warranty?.expiryDate
+      const firstGroup = WARRANTY_GROUP_ORDER[firstStatus.variant]
+      const secondGroup = WARRANTY_GROUP_ORDER[secondStatus.variant]
 
-      const firstRemainingDays = firstExpiryDate
-        ? differenceInDays(parseISO(firstExpiryDate), new Date())
-        : Infinity
-      const secondRemainingDays = secondExpiryDate
-        ? differenceInDays(parseISO(secondExpiryDate), new Date())
-        : Infinity
+      if (firstGroup !== secondGroup) {
+        return firstGroup - secondGroup
+      }
 
-      const firstGroup = firstRemainingDays <= 0
-        ? WARRANTY_GROUP.EXPIRED
-        : firstRemainingDays <= EXPIRING_SOON_DAYS
-          ? WARRANTY_GROUP.EXPIRING_SOON
-          : WARRANTY_GROUP.VALID
-      const secondGroup = secondRemainingDays <= 0
-        ? WARRANTY_GROUP.EXPIRED
-        : secondRemainingDays <= EXPIRING_SOON_DAYS
-          ? WARRANTY_GROUP.EXPIRING_SOON
-          : WARRANTY_GROUP.VALID
+      if (
+        firstStatus.daysRemaining !== null &&
+        secondStatus.daysRemaining !== null
+      ) {
+        if (firstStatus.daysRemaining !== secondStatus.daysRemaining) {
+          return firstStatus.daysRemaining - secondStatus.daysRemaining
+        }
+      }
 
-      if (firstGroup !== secondGroup) return firstGroup - secondGroup
+      if (firstStatus.expiryDate && secondStatus.expiryDate) {
+        return firstStatus.expiryDate.getTime() - secondStatus.expiryDate.getTime()
+      }
 
-      if (firstExpiryDate && secondExpiryDate) return firstExpiryDate.localeCompare(secondExpiryDate)
-      if (firstExpiryDate) return SORT_ORDER.BEFORE
-      if (secondExpiryDate) return SORT_ORDER.AFTER
+      if (firstStatus.expiryDate) return SORT_ORDER.BEFORE
+      if (secondStatus.expiryDate) return SORT_ORDER.AFTER
       return SORT_ORDER.EQUAL
     })
-  }, [products, warranties, searchQuery, categoryFilter])
+  }, [allProductsWithWarranty, searchQuery, categoryFilter])
 
   const resetFilters = () => {
     setSearchQuery('')
@@ -88,7 +97,9 @@ export function useProductFilters() {
   const activeFilterCount = (searchQuery ? 1 : 0) + (categoryFilter ? 1 : 0)
 
   return {
+    allProductsWithWarranty,
     filteredProductsWithWarranty,
+    warrantySummary,
     searchQuery,
     setSearchQuery,
     categoryFilter,

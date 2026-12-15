@@ -1,64 +1,37 @@
-import {
-    Package,
-    ShieldCheck,
-    TriangleAlert,
-    ShieldX,
-} from "lucide-react";
+import type { WarrantySummary } from "../../warranty/utils/warrantyStatus.js";
 
-import { useProductStore } from "../../products/store";
+interface SummaryCardsProps {
+  summary: WarrantySummary;
+}
 
-import SummaryCard from "./SummaryCard";
+function pluralize(count: number, singular: string, plural: string): string {
+  return count === 1 ? singular : plural;
+}
 
-export default function SummaryCards() {
+export default function SummaryCards({ summary }: SummaryCardsProps) {
+  const { total, valid, expiringSoon, expired, withoutData } = summary;
 
-    const products = useProductStore((state) => state.products);
-
-    const total = products.length;
-
-    // Por ahora son datos temporales.
-    // Más adelante los conectaremos con warranty.
-
-    const active = Math.max(total - 2, 0);
-    const expiring = total > 1 ? 1 : 0;
-    const expired = total > 2 ? 1 : 0;
-
+  if (total === 0) {
     return (
-
-        <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-4 mb-8">
-
-            <SummaryCard
-                title="Productos"
-                value={total}
-                icon={Package}
-                iconBg="bg-blue-100"
-                iconColor="text-blue-600"
-            />
-
-            <SummaryCard
-                title="Garantías vigentes"
-                value={active}
-                icon={ShieldCheck}
-                iconBg="bg-green-100"
-                iconColor="text-green-600"
-            />
-
-            <SummaryCard
-                title="Por vencer"
-                value={expiring}
-                icon={TriangleAlert}
-                iconBg="bg-amber-100"
-                iconColor="text-amber-600"
-            />
-
-            <SummaryCard
-                title="Vencidas"
-                value={expired}
-                icon={ShieldX}
-                iconBg="bg-red-100"
-                iconColor="text-red-600"
-            />
-
-        </section>
-
+      <p className="mt-4 text-sm text-[#CBE9FB]/90 sm:text-base">
+        Todavía no tenés productos registrados. Agregá el primero para comenzar el seguimiento.
+      </p>
     );
+  }
+
+  const totalLabel = `${total} ${pluralize(total, "producto registrado", "productos registrados")}`;
+  const validLabel = `${valid} ${pluralize(valid, "vigente", "vigentes")}`;
+  const expiringLabel = `${expiringSoon} por vencer`;
+  const expiredLabel = `${expired} ${pluralize(expired, "vencido", "vencidos")}`;
+
+  return (
+    <p
+      aria-live="polite"
+      className="mt-4 text-sm text-[#CBE9FB]/95 sm:text-base"
+    >
+      {withoutData > 0
+        ? `${totalLabel}: ${validLabel}, ${expiringLabel}, ${expiredLabel} y ${withoutData} sin datos.`
+        : `${totalLabel}: ${validLabel}, ${expiringLabel} y ${expiredLabel}.`}
+    </p>
+  );
 }
