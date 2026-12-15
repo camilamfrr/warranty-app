@@ -27,13 +27,13 @@ React 19 · TypeScript · Vite · Zustand · Tailwind CSS v4 · React Hook Form 
 
 ## Links
 
-- 🚀 Deploy: (https://warranty-app-g7.vercel.app/)
-- 📦 Repositorio: [REPO](https://github.com/FranciscoDevelopment/warranty-app)
+- 🚀 Deploy: (https://warranty-app-three.vercel.app/)
+- 📦 Repositorio: [REPO](https://github.com/camilamfrr/warranty-app)
 
 ## Instalación local
 
 ```bash
-git clone https://github.com/FranciscoDevelopment/warranty-app.git
+git clone https://github.com/camilamfrr/warranty-app.git
 cd warranty-app
 pnpm install
 pnpm dev
